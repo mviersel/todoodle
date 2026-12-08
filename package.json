@@ -1,0 +1,27 @@
+{
+  "name": "todoodle",
+  "productName": "Todoodle",
+  "desktopName": "todoodle.desktop",
+  "version": "0.1.8",
+  "description": "A keyboard-first desktop to-do list",
+  "author": "Todoodle",
+  "private": true,
+  "main": "src/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "package": "electron-builder --dir",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "app.todoodle.desktop",
+    "files": ["src/**/*", "package.json"],
+    "directories": { "output": "dist" },
+    "mac": { "target": "dmg", "category": "public.app-category.productivity" },
+    "win": { "target": "nsis" },
+    "linux": { "target": "AppImage", "category": "Utility", "syncDesktopName": true }
+  }
+}

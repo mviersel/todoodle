@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Todoodle</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="renderer.mjs"></script>
+</head>
+<body>
+  <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2"/></symbol>
+    <symbol id="keyboard" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="3"/><path d="M7 10h.01M12 10h.01M17 10h.01M7 14h.01M11 14h6"/></symbol>
+    <symbol id="left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="note" viewBox="0 0 24 24"><path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5M8 9h8m-8 4h3"/></symbol>
+    <symbol id="more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></symbol>
+  </svg>
+
+  <header class="app-bar">
+    <button class="date-button" id="open-calendar" type="button" aria-label="Open calendar" disabled>
+      <span class="wordmark">Todoodle</span><span class="date-separator" aria-hidden="true">—</span><span id="day-heading"></span>
+    </button>
+    <button class="icon-button" id="open-shortcuts" type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">
+      <svg aria-hidden="true"><use href="#keyboard"/></svg>
+    </button>
+  </header>
+
+  <main id="workspace" aria-labelledby="day-heading" inert>
+    <ul class="task-list" id="task-list" aria-label="Tasks for this day">
+      <li id="draft-row" hidden>
+        <form class="composer task-line" id="composer" autocomplete="off">
+          <span class="draft-marker" aria-hidden="true"></span>
+          <input id="new-task" type="text" aria-label="New task" placeholder="New task…">
+        </form>
+      </li>
+    </ul>
+    <button class="quiet-button add-task" id="add-task" type="button" title="Add task (Enter)">
+      <svg aria-hidden="true"><use href="#plus"/></svg> Add task
+    </button>
+    <p class="task-feedback" id="task-feedback" role="status"></p>
+  </main>
+
+  <div class="error-banner" id="error-banner" hidden>
+    <span id="error-message" role="alert"></span>
+    <button class="quiet-button" id="retry-save" type="button">Retry</button>
+  </div>
+
+  <dialog id="calendar-dialog" aria-labelledby="calendar-title">
+    <div class="dialog-header">
+      <h2 id="calendar-title">Calendar</h2>
+      <form method="dialog"><button class="icon-button" aria-label="Close calendar"><svg aria-hidden="true"><use href="#close"/></svg></button></form>
+    </div>
+    <div class="month-header">
+      <h3 id="month-title" aria-live="polite"></h3>
+      <div class="month-controls">
+        <button class="icon-button" id="previous-month" type="button" aria-label="Previous month"><svg aria-hidden="true"><use href="#left"/></svg></button>
+        <button class="icon-button" id="next-month" type="button" aria-label="Next month"><svg aria-hidden="true"><use href="#right"/></svg></button>
+      </div>
+    </div>
+    <div class="weekdays" aria-hidden="true">
+      <span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span>
+    </div>
+    <div id="calendar-days" class="calendar-days" role="group" aria-labelledby="month-title"></div>
+    <div class="dialog-footer calendar-footer">
+      <span><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> Move · <kbd>T</kbd> Today</span>
+      <button class="quiet-button" id="calendar-today" type="button">Go to today</button>
+    </div>
+  </dialog>
+
+  <dialog id="search-dialog" aria-labelledby="search-title">
+    <div class="dialog-header">
+      <h2 id="search-title">Find a task</h2>
+      <form method="dialog"><button class="icon-button" aria-label="Close search"><svg aria-hidden="true"><use href="#close"/></svg></button></form>
+    </div>
+    <input class="search-input" id="search-input" type="text" role="combobox" autocomplete="off"
+      aria-label="Search task titles" aria-autocomplete="list" aria-controls="search-results"
+      aria-expanded="false" placeholder="Search task titles…" autofocus>
+    <p class="search-message" id="search-message" role="status"></p>
+    <div class="search-results" id="search-results" role="listbox" aria-label="Matching tasks" hidden></div>
+  </dialog>
+
+  <dialog id="details-dialog" aria-labelledby="details-title">
+    <div class="dialog-header">
+      <h2 id="details-title">Task details</h2>
+      <form method="dialog"><button class="icon-button" aria-label="Close task details"><svg aria-hidden="true"><use href="#close"/></svg></button></form>
+    </div>
+    <form id="details-form">
+      <label class="field">Task<input id="edit-title" type="text" required></label>
+      <label class="field notes-field">Notes<textarea id="edit-notes" placeholder="Anything worth remembering…"></textarea></label>
+      <div class="date-fields">
+        <label class="field" id="edit-day-field">Scheduled day<input id="edit-day" type="date" max="9999-12-31"></label>
+        <label class="field">Deadline <span class="optional">(optional)</span><input id="edit-deadline" type="date" max="9999-12-31"></label>
+      </div>
+      <div class="dialog-footer">
+        <button class="quiet-button danger" id="delete-task" type="button">Delete task</button>
+        <button class="primary-button" type="submit">Save changes</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-message">
+    <div class="dialog-header"><h2 id="delete-title">Delete task?</h2></div>
+    <p id="delete-message"></p>
+    <form class="dialog-footer confirm-actions" method="dialog">
+      <button class="quiet-button" value="cancel" id="cancel-delete">Cancel</button>
+      <button class="primary-button danger-button" value="delete">Delete</button>
+    </form>
+  </dialog>
+
+  <dialog id="shortcuts-dialog" aria-labelledby="shortcuts-title">
+    <div class="dialog-header">
+      <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+      <form method="dialog"><button class="icon-button" aria-label="Close shortcuts"><svg aria-hidden="true"><use href="#close"/></svg></button></form>
+    </div>
+    <div class="appearance-setting">
+      <label for="appearance">Appearance</label>
+      <select id="appearance" disabled>
+        <option value="system">System</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+    </div>
+    <p class="appearance-error" id="appearance-error" role="status"></p>
+    <dl class="shortcut-list">
+      <div><dt>Move between tasks from anywhere in the main window</dt><dd><kbd>↑</kbd> <kbd>↓</kbd></dd></div>
+      <div><dt>Move to the previous or next day</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd></div>
+      <div><dt>Add a task</dt><dd><kbd>Enter</kbd></dd></div>
+      <div><dt>Add a subtask under the selected task</dt><dd><kbd>T</kbd> / <kbd>Shift</kbd> <kbd>Enter</kbd></dd></div>
+      <div><dt>Switch between alphabetical and reverse alphabetical order</dt><dd><kbd>S</kbd></dd></div>
+      <div><dt>Indent a top-level task or outdent a subtask</dt><dd><kbd>Tab</kbd></dd></div>
+      <div><dt>Complete or reopen a task</dt><dd><kbd>x</kbd> / <kbd>Space</kbd></dd></div>
+      <div><dt>Toggle in progress / done</dt><dd><kbd data-mod="L"></kbd></dd></div>
+      <div><dt>Mark a task in progress</dt><dd><kbd>-</kbd></dd></div>
+      <div><dt>Toggle priority for the selected task</dt><dd><kbd>!</kbd></dd></div>
+      <div><dt>Copy the selected task to the next day</dt><dd><kbd>&gt;</kbd></dd></div>
+      <div><dt>Edit task, notes, or dates</dt><dd><kbd>E</kbd></dd></div>
+      <div><dt>Save an edit</dt><dd><kbd>Shift</kbd> <kbd>Enter</kbd></dd></div>
+      <div><dt>Delete selected task</dt><dd><kbd>Delete</kbd></dd></div>
+      <div><dt>Open the calendar</dt><dd><kbd data-mod="K"></kbd></dd></div>
+      <div><dt>Highlight today in the calendar</dt><dd><kbd>T</kbd></dd></div>
+      <div><dt>Find a task across all days</dt><dd><kbd data-mod="F"></kbd></dd></div>
+      <div><dt>Show keyboard shortcuts</dt><dd><kbd>?</kbd></dd></div>
+    </dl>
+    <p class="dialog-note">While typing a task, <kbd>Enter</kbd> saves it and <kbd>Esc</kbd> cancels. Start its title with a marker and a space to apply the corresponding action.</p>
+  </dialog>
+</body>
+</html>
