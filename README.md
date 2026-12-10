@@ -11,7 +11,27 @@ npm ci
 npm start
 ```
 
-Run `npm run dist` on the target operating system to build its installer in `dist/`: a DMG on macOS, an NSIS installer on Windows, or an AppImage on Linux. On Linux, mark the AppImage executable before opening it. `npm run package` builds an unpacked desktop app instead.
+Run `npm run dist` on the target operating system to build its installer in `dist/`: a DMG on macOS, an NSIS installer on Windows, or an AppImage on Linux. `npm run package` builds an unpacked desktop app instead.
+
+### Build and run the Linux AppImage
+
+On Linux, use Node.js 22.12 or later and run these commands from the repository root:
+
+```sh
+npm ci
+npm run dist -- --linux
+```
+
+The build produces `dist/Todoodle-<version>.AppImage`. Use the version from `package.json` in the commands below (currently `0.1.8`):
+
+```sh
+chmod +x dist/Todoodle-0.1.8.AppImage
+./dist/Todoodle-0.1.8.AppImage
+```
+
+If the AppImage reports a FUSE error, run it with `APPIMAGE_EXTRACT_AND_RUN=1 ./dist/Todoodle-0.1.8.AppImage`.
+
+The AppImage and `npm start` use the same task file when launched as the same user with the same configuration directory: `~/.config/Todoodle/tasks.json` by default, or `$XDG_CONFIG_HOME/Todoodle/tasks.json` when `XDG_CONFIG_HOME` is set.
 
 ## Use
 
