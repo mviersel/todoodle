@@ -6,6 +6,7 @@ const path = require('node:path');
 let pendingWrite = Promise.resolve();
 let activeWrites = 0;
 const appearances = ['system', 'light', 'dark'];
+const sortModes = ['az', 'za', 'manual'];
 
 function dataFile(name) {
   return path.join(app.getPath('userData'), name);
@@ -76,6 +77,20 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   ipcMain.handle('tasks:save', (_event, tasks) => writeData('tasks.json', JSON.stringify(tasks, null, 2)));
+  ipcMain.handle('sort:get', async () => {
+    await pendingWrite;
+    try {
+      const saved = (await fs.readFile(dataFile('sort.txt'), 'utf8')).trim();
+      return sortModes.includes(saved) ? saved : 'az';
+    } catch (error) {
+      if (error.code !== 'ENOENT') console.warn('Could not read the sort preference:', error.message);
+      return 'az';
+    }
+  });
+  ipcMain.handle('sort:set', (_event, mode) => {
+    if (!sortModes.includes(mode)) throw new Error('Unknown sort mode');
+    return writeData('sort.txt', mode);
+  });
   ipcMain.handle('appearance:get', () => nativeTheme.themeSource);
   ipcMain.handle('appearance:set', (_event, appearance) => {
     if (!appearances.includes(appearance)) throw new Error('Unknown appearance');

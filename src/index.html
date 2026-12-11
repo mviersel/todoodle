@@ -25,9 +25,12 @@
     <button class="date-button" id="open-calendar" type="button" aria-label="Open calendar" disabled>
       <span class="wordmark">Todoodle</span><span class="date-separator" aria-hidden="true">—</span><span id="day-heading"></span>
     </button>
-    <button class="icon-button" id="open-shortcuts" type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">
-      <svg aria-hidden="true"><use href="#keyboard"/></svg>
-    </button>
+    <div class="app-bar-actions">
+      <button class="quiet-button" id="sort-tasks" type="button" title="Change task order (S)" aria-keyshortcuts="S" disabled>Sort: A–Z</button>
+      <button class="icon-button" id="open-shortcuts" type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">
+        <svg aria-hidden="true"><use href="#keyboard"/></svg>
+      </button>
+    </div>
   </header>
 
   <main id="workspace" aria-labelledby="day-heading" inert>
@@ -67,7 +70,7 @@
     </div>
     <div id="calendar-days" class="calendar-days" role="group" aria-labelledby="month-title"></div>
     <div class="dialog-footer calendar-footer">
-      <span><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> Move · <kbd>T</kbd> Today</span>
+      <span>Arrows / <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> Move · <kbd>T</kbd> Today</span>
       <button class="quiet-button" id="calendar-today" type="button">Go to today</button>
     </div>
   </dialog>
@@ -82,6 +85,15 @@
       aria-expanded="false" placeholder="Search task titles…" autofocus>
     <p class="search-message" id="search-message" role="status"></p>
     <div class="search-results" id="search-results" role="listbox" aria-label="Matching tasks" hidden></div>
+  </dialog>
+
+  <dialog id="open-tasks-dialog" aria-labelledby="open-tasks-title">
+    <div class="dialog-header">
+      <h2 id="open-tasks-title">Open tasks</h2>
+      <form method="dialog"><button class="icon-button" aria-label="Close open tasks"><svg aria-hidden="true"><use href="#close"/></svg></button></form>
+    </div>
+    <p class="search-message" id="open-tasks-empty" hidden>No open tasks.</p>
+    <div class="search-results" id="open-tasks-results"></div>
   </dialog>
 
   <dialog id="details-dialog" aria-labelledby="details-title">
@@ -127,11 +139,12 @@
     </div>
     <p class="appearance-error" id="appearance-error" role="status"></p>
     <dl class="shortcut-list">
-      <div><dt>Move between tasks from anywhere in the main window</dt><dd><kbd>↑</kbd> <kbd>↓</kbd></dd></div>
-      <div><dt>Move to the previous or next day</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd></div>
+      <div><dt>Move up / down between tasks</dt><dd><kbd>↑</kbd> <kbd>↓</kbd> / <kbd>K</kbd> <kbd>J</kbd></dd></div>
+      <div><dt>Move to the previous / next day</dt><dd><kbd>←</kbd> <kbd>→</kbd> / <kbd>H</kbd> <kbd>L</kbd></dd></div>
       <div><dt>Add a task</dt><dd><kbd>Enter</kbd></dd></div>
       <div><dt>Add a subtask under the selected task</dt><dd><kbd>T</kbd> / <kbd>Shift</kbd> <kbd>Enter</kbd></dd></div>
-      <div><dt>Switch between alphabetical and reverse alphabetical order</dt><dd><kbd>S</kbd></dd></div>
+      <div><dt>Cycle A–Z, Z–A, and Manual sort</dt><dd><kbd>S</kbd></dd></div>
+      <div><dt>Reorder a task among completed or open siblings in Manual sort</dt><dd><kbd>Shift</kbd> + <kbd>↑</kbd> <kbd>↓</kbd> / <kbd>K</kbd> <kbd>J</kbd></dd></div>
       <div><dt>Indent a top-level task or outdent a subtask</dt><dd><kbd>Tab</kbd></dd></div>
       <div><dt>Complete or reopen a task</dt><dd><kbd>x</kbd> / <kbd>Space</kbd></dd></div>
       <div><dt>Toggle in progress / done</dt><dd><kbd data-mod="L"></kbd></dd></div>
@@ -144,6 +157,7 @@
       <div><dt>Open the calendar</dt><dd><kbd data-mod="K"></kbd></dd></div>
       <div><dt>Highlight today in the calendar</dt><dd><kbd>T</kbd></dd></div>
       <div><dt>Find a task across all days</dt><dd><kbd data-mod="F"></kbd></dd></div>
+      <div><dt>Show all open tasks</dt><dd><kbd data-mod="O"></kbd></dd></div>
       <div><dt>Show keyboard shortcuts</dt><dd><kbd>?</kbd></dd></div>
     </dl>
     <p class="dialog-note">While typing a task, <kbd>Enter</kbd> saves it and <kbd>Esc</kbd> cancels. Start its title with a marker and a space to apply the corresponding action.</p>

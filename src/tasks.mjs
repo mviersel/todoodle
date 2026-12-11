@@ -33,34 +33,46 @@ export function migrateTasks(tasks) {
   }
 }
 
-export function appendChild(parent, child) {
+export function insertChild(parent, child, index = parent.children.length) {
   if (parent.status === 'done') parent.status = 'todo';
-  parent.children.push(child);
+  parent.children.splice(index, 0, child);
 }
 
-function orderedSiblings(tasks, descending) {
+function orderedSiblings(tasks, sortMode, progress) {
   return [...tasks].sort((a, b) => {
+    const completionOrder = Number(progress.get(b).status === 'done') - Number(progress.get(a).status === 'done');
+    if (completionOrder || sortMode === 'manual') return completionOrder;
     if (a.priority || b.priority) return Number(Boolean(b.priority)) - Number(Boolean(a.priority));
     const order = alphabetical.compare(a.title, b.title);
-    return descending ? -order : order;
+    return sortMode === 'za' ? -order : order;
   });
 }
 
-export function rowsForDay(tasks, day, descending = false) {
+export function rowsForDay(tasks, day, sortMode = 'az') {
+  const roots = tasks.filter((task) => task.day === day);
+  const progress = new Map();
+  function measureProgress(task) {
+    let completedChildren = 0;
+    for (const child of task.children) {
+      if (measureProgress(child) === 'done') completedChildren += 1;
+    }
+    const status = completedChildren > 0 && completedChildren === task.children.length ? 'done' : task.status;
+    progress.set(task, { status, completedChildren });
+    return status;
+  }
+  for (const task of roots) measureProgress(task);
+
   const rows = [];
   function visit(task, siblings, parent, root, depth) {
-    const row = { task, siblings, parent, root: root ?? task, depth, status: task.status, completedChildren: 0 };
+    const row = { task, siblings, parent, root: root ?? task, depth, ...progress.get(task) };
     rows.push(row);
-    if (!task.children.length) return row.status;
 
-    for (const child of orderedSiblings(task.children, descending)) {
-      if (visit(child, task.children, task, row.root, depth + 1) === 'done') row.completedChildren += 1;
+    for (const child of orderedSiblings(task.children, sortMode, progress)) {
+      visit(child, task.children, task, row.root, depth + 1);
     }
-    if (row.completedChildren === task.children.length) row.status = 'done';
-    return row.status;
   }
 
-  for (const task of orderedSiblings(tasks.filter((task) => task.day === day), descending)) {
+  for (const task of orderedSiblings(roots, sortMode, progress)) {
     visit(task, tasks, null, null, 0);
   }
   return rows;
@@ -127,14 +139,30 @@ export function cycleStatus(row) {
   setStatus(row, row.status === 'doing' ? 'done' : 'doing');
 }
 
-export function indent(row, day, descending) {
+function neighboringSibling(row, rows, offset) {
+  const group = rows.filter((sibling) => sibling.parent === row.parent);
+  return group[group.indexOf(row) + offset];
+}
+
+export function moveTask(row, offset, rows) {
   const { task, siblings } = row;
-  const ordered = orderedSiblings(row.parent ? siblings : siblings.filter((sibling) => sibling.day === day), descending);
-  const previous = ordered[ordered.indexOf(task) - 1];
+  const neighbor = neighboringSibling(row, rows, offset);
+  if (!neighbor || (neighbor.status === 'done') !== (row.status === 'done')) return false;
+
+  const taskIndex = siblings.indexOf(task);
+  const neighborIndex = siblings.indexOf(neighbor.task);
+  siblings[taskIndex] = neighbor.task;
+  siblings[neighborIndex] = task;
+  return true;
+}
+
+export function indent(row, rows) {
+  const { task, siblings } = row;
+  const previous = neighboringSibling(row, rows, -1)?.task;
   if (!previous) return false;
   siblings.splice(siblings.indexOf(task), 1);
   delete task.day;
-  appendChild(previous, task);
+  insertChild(previous, task);
   return true;
 }
 

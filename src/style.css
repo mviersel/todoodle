@@ -78,15 +78,16 @@ svg {
 .icon-library { position: absolute; width: 0; height: 0; overflow: hidden; }
 
 .app-bar {
+  --titlebar-start: 36px;
   display: grid;
-  grid-template-columns: minmax(36px, 1fr) auto minmax(36px, 1fr);
+  grid-template-columns: minmax(var(--titlebar-start), 1fr) minmax(0, auto) minmax(max-content, 1fr);
   align-items: center;
   height: 44px;
   padding: 0 10px;
   user-select: none;
   -webkit-app-region: drag;
 }
-.mac .app-bar { grid-template-columns: minmax(76px, 1fr) auto minmax(76px, 1fr); }
+.mac .app-bar { --titlebar-start: 76px; }
 .date-button {
   display: inline-flex;
   align-items: center;
@@ -99,7 +100,7 @@ svg {
 }
 .wordmark, .date-separator { color: var(--muted); font-weight: 400; }
 #day-heading { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#open-shortcuts { justify-self: end; }
+.app-bar-actions { display: flex; align-items: center; justify-self: end; gap: 4px; }
 
 kbd {
   display: inline-block;
@@ -271,7 +272,9 @@ dialog::backdrop { background: var(--backdrop); }
   cursor: pointer;
 }
 .search-result:hover { background: var(--soft); }
-.search-result[aria-selected="true"] { background: var(--selected); }
+.search-result[aria-selected="true"], .open-task-result:focus { background: var(--selected); }
+.open-task-result { width: 100%; border: 0; background: transparent; text-align: start; }
+.open-task-result:focus-visible { outline-offset: -2px; }
 .search-result-title { min-width: 0; overflow-wrap: anywhere; }
 .search-result-parent, .search-result-date, .search-message { color: var(--muted); font-size: 12px; }
 .search-result-parent { display: block; }

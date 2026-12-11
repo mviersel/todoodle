@@ -1,6 +1,6 @@
 import {
-  STATUSES, appendChild, copyTaskToDay, createTask, cycleStatus, dateKey, indent,
-  localDate, migrateTasks, outdent, parseTitle, prioritize, rowsForDay, setStatus,
+  STATUSES, copyTaskToDay, createTask, cycleStatus, dateKey, indent, insertChild,
+  localDate, migrateTasks, moveTask, outdent, parseTitle, prioritize, rowsForDay, setStatus,
   searchTasks, shiftDay, shiftMonth,
 } from './tasks.mjs';
 
@@ -9,6 +9,7 @@ const desktop = window.todoodle;
 const isMac = desktop.platform === 'darwin';
 const modifier = isMac ? '⌘' : 'Ctrl+';
 const workspace = $('workspace');
+const sortButton = $('sort-tasks');
 const list = $('task-list');
 const draftRow = $('draft-row');
 const composer = $('composer');
@@ -25,6 +26,8 @@ const shortcuts = $('shortcuts-dialog');
 const search = $('search-dialog');
 const searchInput = $('search-input');
 const searchResults = $('search-results');
+const openTasks = $('open-tasks-dialog');
+const openTasksResults = $('open-tasks-results');
 const appearance = $('appearance');
 const appearanceError = $('appearance-error');
 
@@ -35,6 +38,9 @@ const fullDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'full' });
 const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
 const resultDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 const draftsByDay = new Map();
+const vimDirections = { h: 'arrowleft', j: 'arrowdown', k: 'arrowup', l: 'arrowright' };
+const sortLabels = { az: 'A–Z', za: 'Z–A', manual: 'Manual' };
+const sortModes = Object.keys(sortLabels);
 
 let tasks = [];
 let today = dateKey();
@@ -42,7 +48,7 @@ let day = today;
 let rows = [];
 let selectedId = null;
 let draft = null;
-let descending = false;
+let sortMode = 'az';
 let feedbackTimeout;
 let calendarFocus = day;
 let editingId = null;
@@ -182,7 +188,7 @@ function taskItem({ task, status, depth, completedChildren }) {
 
 function renderTasks() {
   const inputFocused = document.activeElement === input;
-  rows = rowsForDay(tasks, day, descending);
+  rows = rowsForDay(tasks, day, sortMode);
   selectedId = findRow()?.task.id ?? rows[0]?.task.id ?? null;
 
   const fragment = document.createDocumentFragment();
@@ -279,6 +285,18 @@ function showFeedback(message) {
   clearTimeout(feedbackTimeout);
   feedback.textContent = message;
   feedbackTimeout = setTimeout(() => { feedback.textContent = ''; }, 3500);
+}
+
+function cycleSortMode() {
+  const mode = sortModes[(sortModes.indexOf(sortMode) + 1) % sortModes.length];
+  sortMode = mode;
+  sortButton.textContent = `Sort: ${sortLabels[mode]}`;
+  renderTasks();
+  focusList();
+  showFeedback(mode === 'manual' ? 'Manual order: move tasks with Shift+↑/↓ or Shift+K/J.' : `Sorted ${sortLabels[mode]}`);
+  void desktop.setSortMode(mode).catch(() => {
+    if (sortMode === mode) showFeedback('Couldn’t save your sort preference.');
+  });
 }
 
 function copyToNextDay(task, scheduledDay) {
@@ -392,6 +410,32 @@ function chooseSearchResult(option) {
   selectRow(option.dataset.taskId, true);
 }
 
+function showOpenTasks() {
+  const tasksByDay = Map.groupBy(tasks, (task) => task.day);
+  const fragment = document.createDocumentFragment();
+  for (const scheduledDay of [...tasksByDay.keys()].sort()) {
+    for (const { task, parent, status } of rowsForDay(tasksByDay.get(scheduledDay), scheduledDay, sortMode)) {
+      if (status === 'done') continue;
+      const button = element('button', 'search-result open-task-result');
+      button.type = 'button';
+      button.dataset.taskId = task.id;
+      button.dataset.day = scheduledDay;
+
+      const title = element('span', 'search-result-title', task.title);
+      const context = parent ? `${parent.title} · ${STATUSES[status].label}` : STATUSES[status].label;
+      title.append(element('span', 'search-result-parent', context));
+      const date = element('time', 'search-result-date', resultDate.format(localDate(scheduledDay)));
+      date.dateTime = scheduledDay;
+      button.append(title, date);
+      fragment.append(button);
+    }
+  }
+  $('open-tasks-empty').hidden = Boolean(fragment.firstChild);
+  openTasksResults.replaceChildren(fragment);
+  openTasks.showModal();
+  openTasksResults.firstElementChild?.focus();
+}
+
 function editTask(row) {
   const { task } = row;
   editingId = task.id;
@@ -429,10 +473,14 @@ composer.addEventListener('submit', (event) => {
   const task = createTask(title, status);
   const parent = findRow(draft.parentId)?.task;
   const siblings = parent ? parent.children : tasks;
-  if (parent) appendChild(parent, task);
+  const after = sortMode === 'manual' ? findRow(draft.afterId)?.task : null;
+  const afterIndex = siblings.indexOf(after);
+  const index = afterIndex !== -1 ? afterIndex + 1
+    : parent && sortMode === 'manual' ? 0 : siblings.length;
+  if (parent) insertChild(parent, task, index);
   else {
     task.day = day;
-    tasks.push(task);
+    tasks.splice(index, 0, task);
   }
   if (priority) prioritize(task, siblings);
   feedback.textContent = '';
@@ -444,6 +492,7 @@ composer.addEventListener('submit', (event) => {
 });
 
 addTask.addEventListener('click', () => beginDraft());
+sortButton.addEventListener('click', cycleSortMode);
 
 list.addEventListener('focusin', (event) => {
   const node = event.target.closest('.task-row');
@@ -570,11 +619,14 @@ calendarDays.addEventListener('click', (event) => {
 });
 
 calendarDays.addEventListener('keydown', (event) => {
-  const dayMoves = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
-  const monthMoves = { PageUp: -1, PageDown: 1 };
+  if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+  const key = event.key.toLowerCase();
+  const direction = (!event.shiftKey && vimDirections[key]) || key;
+  const dayMoves = { arrowleft: -1, arrowright: 1, arrowup: -7, arrowdown: 7 };
+  const monthMoves = { pageup: -1, pagedown: 1 };
   let destination;
-  if (dayMoves[event.key]) destination = shiftDay(calendarFocus, dayMoves[event.key]);
-  else if (monthMoves[event.key]) destination = shiftMonth(calendarFocus, monthMoves[event.key]);
+  if (dayMoves[direction]) destination = shiftDay(calendarFocus, dayMoves[direction]);
+  else if (monthMoves[key]) destination = shiftMonth(calendarFocus, monthMoves[key]);
   else return;
   event.preventDefault();
   if (!isCalendarDate(destination)) return;
@@ -616,12 +668,31 @@ searchResults.addEventListener('click', (event) => {
   chooseSearchResult(event.target.closest('[role="option"]'));
 });
 
+openTasksResults.addEventListener('click', (event) => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  openTasks.close();
+  changeDay(button.dataset.day);
+  selectRow(button.dataset.taskId, true);
+});
+
+openTasksResults.addEventListener('keydown', (event) => {
+  if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+  const key = event.key.toLowerCase();
+  const direction = vimDirections[key] ?? key;
+  if (direction === 'arrowdown') event.target.nextElementSibling?.focus();
+  else if (direction === 'arrowup') event.target.previousElementSibling?.focus();
+  else return;
+  event.preventDefault();
+});
+
 document.addEventListener('keydown', (event) => {
   if (event.defaultPrevented || event.isComposing || workspace.inert) return;
   const key = event.key.toLowerCase();
   const command = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
   const appShortcut = command && !event.altKey && !event.shiftKey;
-  if (appShortcut && key === 'k' && !details.open && !deleteDialog.open && !shortcuts.open && !search.open) {
+  if (details.open || deleteDialog.open || shortcuts.open || search.open || openTasks.open) return;
+  if (appShortcut && key === 'k') {
     event.preventDefault();
     if (event.repeat) return;
     if (calendar.open) calendar.close();
@@ -629,13 +700,19 @@ document.addEventListener('keydown', (event) => {
     return;
   }
 
-  if (appShortcut && key === 'f' && !calendar.open && !details.open && !deleteDialog.open && !shortcuts.open) {
+  if (calendar.open) return;
+  if (appShortcut && key === 'f') {
     event.preventDefault();
     if (!event.repeat) openSearch();
     return;
   }
 
-  if (calendar.open || details.open || deleteDialog.open || shortcuts.open || search.open) return;
+  if (appShortcut && key === 'o') {
+    event.preventDefault();
+    if (!event.repeat) showOpenTasks();
+    return;
+  }
+
   const row = findRow();
   if (appShortcut && key === 'l') {
     event.preventDefault();
@@ -660,23 +737,33 @@ document.addEventListener('keydown', (event) => {
     } else if (row) {
       const moved = row.parent
         ? outdent(row, findRow(row.parent.id))
-        : !event.shiftKey && indent(row, day, descending);
+        : !event.shiftKey && indent(row, rows);
       if (moved) updateTasks();
     }
     return;
   }
 
-  if (row && !event.shiftKey && (key === 'arrowup' || key === 'arrowdown')) {
+  const direction = (event.target !== input && vimDirections[key]) || key;
+  if (row && event.shiftKey && event.target.closest('.task-row') && (direction === 'arrowup' || direction === 'arrowdown')) {
     event.preventDefault();
-    const offset = key === 'arrowup' ? -1 : 1;
+    if (sortMode === 'manual') {
+      if (moveTask(row, direction === 'arrowup' ? -1 : 1, rows)) updateTasks();
+    } else if (!event.repeat) {
+      showFeedback('Switch to Manual sort to reorder tasks.');
+    }
+    return;
+  }
+  if (row && !event.shiftKey && (direction === 'arrowup' || direction === 'arrowdown')) {
+    event.preventDefault();
+    const offset = direction === 'arrowup' ? -1 : 1;
     const index = Math.max(0, Math.min(rows.length - 1, rows.indexOf(row) + offset));
     selectRow(rows[index].task.id, true);
     return;
   }
 
-  if (!event.shiftKey && (key === 'arrowleft' || key === 'arrowright') && (event.target !== input || !input.value)) {
+  if (!event.shiftKey && (direction === 'arrowleft' || direction === 'arrowright') && (event.target !== input || !input.value)) {
     event.preventDefault();
-    const destination = shiftDay(day, key === 'arrowleft' ? -1 : 1);
+    const destination = shiftDay(day, direction === 'arrowleft' ? -1 : 1);
     if (isCalendarDate(destination)) changeDay(destination, true);
     return;
   }
@@ -701,11 +788,7 @@ document.addEventListener('keydown', (event) => {
   }
   if (key === 's') {
     event.preventDefault();
-    if (event.repeat) return;
-    descending = !descending;
-    renderTasks();
-    focusList();
-    showFeedback(descending ? 'Sorted Z–A' : 'Sorted A–Z');
+    if (!event.repeat) cycleSortMode();
     return;
   }
   if (key === 't' && row) {
@@ -781,12 +864,14 @@ window.addEventListener('focus', () => {
 });
 
 try {
-  tasks = await desktop.load();
+  [tasks, sortMode] = await Promise.all([desktop.load(), desktop.getSortMode()]);
   migrateTasks(tasks);
+  sortButton.textContent = `Sort: ${sortLabels[sortMode]}`;
   renderDay();
   renderTasks();
   workspace.inert = false;
   $('open-calendar').disabled = false;
+  sortButton.disabled = false;
   if (rows.length) focusList();
   else beginDraft();
 } catch {
