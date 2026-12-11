@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, nativeTheme } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, nativeTheme } = require('electron');
 const { readFileSync } = require('node:fs');
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -99,6 +99,8 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
+    if (process.platform === 'linux') Menu.setApplicationMenu(null);
+
     try {
       const savedAppearance = readFileSync(dataFile('appearance.txt'), 'utf8').trim();
       if (appearances.includes(savedAppearance)) nativeTheme.themeSource = savedAppearance;
