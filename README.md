@@ -95,4 +95,6 @@ A parent task is automatically marked complete when all its subtasks are complet
 
 In task notes, start a line with `- ` for a bullet or `1. ` for a numbered item. Press **Enter** to continue the list, and press **Enter** on an empty item to end it.
 
+On Windows and Linux, open **Task details → Spell check languages** beside Notes, select one or more languages, and choose **Apply**. The selection applies to all tasks and notes and is remembered across restarts. New dictionaries may require an internet connection. On macOS, spelling languages are managed in System Settings.
+
 The calendar shows tasks on their **scheduled day**. Subtasks inherit their top-level task’s scheduled day. A **deadline** is an optional due date shown on the task itself.

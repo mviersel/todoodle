@@ -300,6 +300,13 @@ dialog::backdrop { background: var(--backdrop); }
   flex-direction: column;
   min-block-size: calc(1lh + var(--notes-min-height) + 4px);
 }
+.notes-header { display: flex; align-items: center; justify-content: space-between; }
+#open-spelling { padding: 0 3px; font-size: 12px; font-weight: 400; }
+#language-list { margin-top: 12px; max-height: min(45vh, 360px); overflow: auto; }
+#language-list label { display: flex; gap: 8px; align-items: center; padding: 6px; cursor: pointer; font-size: 14px; }
+#language-list label:hover { background: var(--soft); }
+#language-list input { accent-color: var(--accent); }
+#language-count { color: var(--muted); font-size: 13px; }
 #edit-notes {
   field-sizing: content;
   min-block-size: var(--notes-min-height);

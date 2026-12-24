@@ -77,6 +77,18 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   ipcMain.handle('tasks:save', (_event, tasks) => writeData('tasks.json', JSON.stringify(tasks, null, 2)));
+  ipcMain.handle('spelling:get', ({ sender }) => ({
+    available: sender.session.availableSpellCheckerLanguages,
+    selected: sender.session.getSpellCheckerLanguages(),
+  }));
+  ipcMain.handle('spelling:set', ({ sender }, languages) => {
+    const available = sender.session.availableSpellCheckerLanguages;
+    if (!Array.isArray(languages) || !languages.length || !languages.every(code => available.includes(code))) {
+      throw new Error('Invalid spell check languages');
+    }
+    // Electron stores these preferences in the persistent window session.
+    sender.session.setSpellCheckerLanguages([...new Set(languages)]);
+  });
   ipcMain.handle('sort:get', async () => {
     await pendingWrite;
     try {

@@ -540,6 +540,68 @@ detailsForm.addEventListener('submit', (event) => {
   updateTasks();
 });
 
+const spelling = $('spelling-dialog');
+const spellingForm = $('spelling-form');
+const languageList = $('language-list');
+const spellingMessage = $('spelling-message');
+const applyLanguages = spellingForm.querySelector('button');
+
+function updateLanguageCount() {
+  const count = languageList.querySelectorAll(':checked').length;
+  $('language-count').textContent = count ? `${count} selected` : 'Select at least one language';
+  applyLanguages.disabled = !count;
+}
+
+$('open-spelling').addEventListener('click', async () => {
+  spellingForm.hidden = true;
+  spellingMessage.textContent = isMac
+    ? 'macOS detects languages automatically. Choose spelling languages in System Settings → Keyboard → Text Input → Edit → Spelling.'
+    : 'Loading languages…';
+  spelling.showModal();
+  if (isMac) return;
+
+  try {
+    const { available, selected } = await desktop.getSpelling();
+    if (!available.length) {
+      spellingMessage.textContent = 'No spell check languages are available.';
+      return;
+    }
+    const names = new Intl.DisplayNames('en', { type: 'language' });
+    const languages = available.map(code => ({ code, name: names.of(code) || code }));
+    languages.sort((a, b) => selected.includes(b.code) - selected.includes(a.code)
+      || a.name.localeCompare(b.name));
+    languageList.replaceChildren(...languages.map(({ code, name }) => {
+      const label = document.createElement('label');
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.value = code;
+      checkbox.checked = selected.includes(code);
+      label.append(checkbox, name);
+      return label;
+    }));
+    spellingMessage.textContent = 'Check all tasks and notes in the selected languages. New dictionaries may need to download.';
+    spellingForm.hidden = false;
+    languageList.scrollTop = 0;
+    updateLanguageCount();
+  } catch {
+    spellingMessage.textContent = 'Could not load spell check languages. Close and reopen to try again.';
+  }
+});
+
+languageList.addEventListener('change', updateLanguageCount);
+spellingForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  applyLanguages.disabled = true;
+  try {
+    await desktop.setSpelling(Array.from(languageList.querySelectorAll(':checked'), input => input.value));
+    spelling.close();
+    notes.focus();
+  } catch {
+    spellingMessage.textContent = 'Could not apply spell check languages. Please try again.';
+    updateLanguageCount();
+  }
+});
+
 notes.addEventListener('keydown', (event) => {
   if (event.key !== 'Enter' || event.isComposing || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
 

@@ -103,7 +103,13 @@
     </div>
     <form id="details-form">
       <label class="field">Task<input id="edit-title" type="text" required></label>
-      <label class="field notes-field">Notes<textarea id="edit-notes" placeholder="Anything worth remembering…"></textarea></label>
+      <div class="field notes-field">
+        <div class="notes-header">
+          <label for="edit-notes">Notes</label>
+          <button class="quiet-button" id="open-spelling" type="button" aria-haspopup="dialog">Spell check languages</button>
+        </div>
+        <textarea id="edit-notes" placeholder="Anything worth remembering…"></textarea>
+      </div>
       <div class="date-fields">
         <label class="field" id="edit-day-field">Scheduled day<input id="edit-day" type="date" max="9999-12-31"></label>
         <label class="field">Deadline <span class="optional">(optional)</span><input id="edit-deadline" type="date" max="9999-12-31"></label>
@@ -111,6 +117,21 @@
       <div class="dialog-footer">
         <button class="quiet-button danger" id="delete-task" type="button">Delete task</button>
         <button class="primary-button" type="submit">Save changes</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="spelling-dialog" aria-labelledby="spelling-title">
+    <div class="dialog-header">
+      <h2 id="spelling-title">Spell check languages</h2>
+      <form method="dialog"><button class="icon-button" aria-label="Close languages"><svg aria-hidden="true"><use href="#close"/></svg></button></form>
+    </div>
+    <p class="dialog-note" id="spelling-message" role="status"></p>
+    <form id="spelling-form" hidden>
+      <div id="language-list" role="group" aria-labelledby="spelling-title"></div>
+      <div class="dialog-footer">
+        <span id="language-count" role="status"></span>
+        <button class="primary-button" type="submit" disabled>Apply</button>
       </div>
     </form>
   </dialog>
